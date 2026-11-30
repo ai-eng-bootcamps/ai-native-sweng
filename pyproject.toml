@@ -5,7 +5,7 @@ description = "Engineering Harness for Software Development - AI-Native Software
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "ai-eng-bootcamps" }]
-requires-python = ">=3.11"
+requires-python = ">=3.14,<3.15"
 # Core runtime is stdlib-only so scripted and replay model modes work with
 # zero third-party dependencies installed.
 dependencies = []
@@ -46,7 +46,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py314"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -61,7 +61,7 @@ select = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.14"
 files = ["src", "tests"]
 strict = true
 # Pragmatic relaxations: provider SDKs are optional and imported lazily.

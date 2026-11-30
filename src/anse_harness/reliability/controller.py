@@ -33,7 +33,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 from anse_harness.reliability.breaker import CircuitBreaker
 from anse_harness.reliability.classify import FailureClassification
@@ -42,8 +42,6 @@ from anse_harness.state.store import WorkflowStateStore
 from anse_harness.tracing import TraceEvent, TraceWriter, read_trace
 from anse_harness.workflows.engine import WorkflowResult
 from anse_harness.workflows.state import WorkflowState
-
-T = TypeVar("T")
 
 
 def idempotency_key(task_id: str, workflow_id: str, action_type: str, artifact_version: str) -> str:
@@ -413,7 +411,7 @@ def escalate_workflow(
     )
 
 
-def run_worker_attempts(
+def run_worker_attempts[T](
     invoke: Callable[[int], T],
     *,
     policy: Mapping[str, RetryRule] | None = None,
