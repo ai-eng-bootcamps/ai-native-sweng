@@ -29,10 +29,10 @@ type Check struct {
 // validate a lab. The full field list lives in the schema; unlisted fields are
 // ignored on load.
 type Manifest struct {
-	ID               string  `json:"id"`
-	Title            string  `json:"title"`
-	Repository       string  `json:"repository"`
-	StartingRevision string  `json:"starting_revision"`
+	ID                string  `json:"id"`
+	Title             string  `json:"title"`
+	Repository        string  `json:"repository"`
+	StartingRevision  string  `json:"starting_revision"`
 	VisibleValidation []Check `json:"visible_validation"`
 }
 
