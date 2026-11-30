@@ -29,8 +29,8 @@ checksum, and extract the binary into `./bin/`.
 
 | Command | Description |
 | --- | --- |
-| `coursectl setup` | Verify prerequisites (git, go, python) and prepare the gitignored `workspace/` directory for target-repository clones. |
-| `coursectl status` | Report repository root, workspace presence, prerequisite versions, and the current git branch. |
+| `coursectl setup` | Verify prerequisites (git, go, uv), report the harness Python uv resolves from `requires-python`, and prepare the gitignored `workspace/` directory for target-repository clones. |
+| `coursectl status` | Report repository root, workspace presence, prerequisite versions, the harness Python, and the current git branch. |
 | `coursectl reset --module <number>` | Reset target repositories to a module starting checkpoint (by revision, never by reversing changes). |
 | `coursectl start-lab <lab-id>` | Prepare the starting state for a lab. |
 | `coursectl validate <lab-id>` | Run the validation checks for a lab. |

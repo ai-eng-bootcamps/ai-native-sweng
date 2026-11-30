@@ -206,7 +206,7 @@ func runSetup(ctx context.Context, app *App, args []string) error {
 		return fmt.Errorf("usage: coursectl setup")
 	}
 
-	fmt.Fprintln(app.Stdout, "Checking prerequisites (git, go, python):")
+	fmt.Fprintln(app.Stdout, "Checking prerequisites (git, go, uv):")
 	missing := printPrereqs(ctx, app)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing prerequisites: %s (install with the official native installer for your OS)", strings.Join(missing, ", "))
@@ -217,6 +217,7 @@ func runSetup(ctx context.Context, app *App, args []string) error {
 		return fmt.Errorf("locating course repository root: %w", err)
 	}
 	fmt.Fprintf(app.Stdout, "Course repository root: %s\n", root)
+	printHarnessPython(ctx, app, root)
 
 	ws, err := workspace.Ensure(root)
 	if err != nil {
@@ -371,6 +372,9 @@ func runStatus(ctx context.Context, app *App, args []string) error {
 
 	fmt.Fprintln(app.Stdout, "Prerequisites:")
 	printPrereqs(ctx, app)
+	if err == nil {
+		printHarnessPython(ctx, app, root)
+	}
 	return nil
 }
 
@@ -387,6 +391,20 @@ func printPrereqs(ctx context.Context, app *App) []string {
 		}
 	}
 	return missing
+}
+
+// printHarnessPython reports the interpreter uv resolves for the platform
+// project from its requires-python. It never fails setup or status: when no
+// matching interpreter is installed yet, 'uv sync' downloads one.
+func printHarnessPython(ctx context.Context, app *App, root string) {
+	fmt.Fprintln(app.Stdout, "Harness Python (resolved by uv from requires-python):")
+	r := app.Checker.HarnessPython(ctx, root)
+	if r.OK() {
+		fmt.Fprintf(app.Stdout, "  ok   %-7s %s (%s)\n", r.Name, r.Version, r.Path)
+		return
+	}
+	fmt.Fprintf(app.Stdout, "  --   %-7s not resolved yet; 'uv sync' installs a matching interpreter\n", r.Name)
+	fmt.Fprintf(app.Stdout, "       (%v)\n", r.Err)
 }
 
 func (a *App) gitBranch(ctx context.Context, root string) (string, error) {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,7 +25,8 @@ const (
 )
 
 // fakeChecker resolves only the executables listed in found and reports a
-// fixed version string, so tests never depend on host tools.
+// fixed version string, so tests never depend on host tools. "uv python find"
+// resolves the harness Python to a fixed 3.14 interpreter.
 func fakeChecker(found map[string]string) *prereq.Checker {
 	return &prereq.Checker{
 		LookPath: func(name string) (string, error) {
@@ -33,7 +35,13 @@ func fakeChecker(found map[string]string) *prereq.Checker {
 			}
 			return "", errors.New("executable file not found in $PATH")
 		},
-		RunVersion: func(_ context.Context, path string, _ ...string) (string, error) {
+		RunVersion: func(_ context.Context, path string, args ...string) (string, error) {
+			if len(args) > 1 && args[0] == "python" && args[1] == "find" {
+				if slices.Contains(args, "--show-version") {
+					return "3.14.6\n", nil
+				}
+				return "/repo/.venv/bin/python3\n", nil
+			}
 			return "fake version 1.0 via " + path, nil
 		},
 	}
@@ -41,9 +49,9 @@ func fakeChecker(found map[string]string) *prereq.Checker {
 
 func allTools() map[string]string {
 	return map[string]string{
-		"git":     "/usr/bin/git",
-		"go":      "/usr/local/go/bin/go",
-		"python3": "/usr/bin/python3",
+		"git": "/usr/bin/git",
+		"go":  "/usr/local/go/bin/go",
+		"uv":  "/usr/local/bin/uv",
 	}
 }
 
@@ -293,7 +301,8 @@ func TestSetupClonesTargets(t *testing.T) {
 	out := stdout.String()
 	assert.Contains(t, out, "ok   git")
 	assert.Contains(t, out, "ok   go")
-	assert.Contains(t, out, "ok   python")
+	assert.Contains(t, out, "ok   uv")
+	assert.Contains(t, out, "ok   python  Python 3.14.6 (/repo/.venv/bin/python3)")
 	assert.Contains(t, out, "Course repository root: "+app.WorkDir)
 	assert.Contains(t, out, "model config ok: mode=scripted")
 	assert.Contains(t, out, "clone "+testRepoName)
@@ -312,27 +321,34 @@ func TestSetupIsIdempotent(t *testing.T) {
 func TestSetupFailsOnMissingPrerequisite(t *testing.T) {
 	app, stdout, _ := newTestApp(t)
 	tools := allTools()
-	delete(tools, "python3")
+	delete(tools, "uv")
 	app.Checker = fakeChecker(tools)
 
 	err := app.Run(context.Background(), []string{"setup"})
-	assert.ErrorContains(t, err, "missing prerequisites: python")
-	assert.Contains(t, stdout.String(), "FAIL python")
+	assert.ErrorContains(t, err, "missing prerequisites: uv")
+	assert.Contains(t, stdout.String(), "FAIL uv")
 
 	_, statErr := os.Stat(filepath.Join(app.WorkDir, "workspace"))
 	assert.True(t, os.IsNotExist(statErr))
 }
 
-func TestSetupUsesPythonFallback(t *testing.T) {
+func TestSetupPassesWithoutHarnessPythonInstalled(t *testing.T) {
 	app, stdout, _ := newTestApp(t)
-	tools := allTools()
-	delete(tools, "python3")
-	tools["python"] = "/usr/bin/python"
-	app.Checker = fakeChecker(tools)
+	checker := fakeChecker(allTools())
+	checker.RunVersion = func(_ context.Context, path string, args ...string) (string, error) {
+		if len(args) > 1 && args[0] == "python" && args[1] == "find" {
+			return "", errors.New("exit status 2: error: No interpreter found for Python ==3.14.*")
+		}
+		return "fake version 1.0 via " + path, nil
+	}
+	app.Checker = checker
 
 	err := app.Run(context.Background(), []string{"setup"})
 	assert.NoError(t, err)
-	assert.Contains(t, stdout.String(), "/usr/bin/python")
+	out := stdout.String()
+	assert.Contains(t, out, "--   python  not resolved yet; 'uv sync' installs a matching interpreter")
+	assert.Contains(t, out, "(finding the harness Python with uv: exit status 2")
+	assert.Contains(t, out, "Setup complete.")
 }
 
 func TestSetupFailsOnInvalidModelConfig(t *testing.T) {
@@ -462,6 +478,8 @@ func TestStatusReportsEnvironment(t *testing.T) {
 	assert.Contains(t, out, "(present)")
 	assert.Contains(t, out, "Git branch:      main")
 	assert.Contains(t, out, "ok   git")
+	assert.Contains(t, out, "ok   uv")
+	assert.Contains(t, out, "ok   python  Python 3.14.6 (/repo/.venv/bin/python3)")
 }
 
 func TestStatusReportsMissingWorkspace(t *testing.T) {

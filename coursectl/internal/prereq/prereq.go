@@ -1,9 +1,12 @@
 // Package prereq checks that the tools required by the course are
-// installed: Git, Go, and Python (spec section 5.4).
+// installed: Git, Go, and uv (spec section 5.4). uv provisions the harness's
+// Python from the platform project's requires-python, so no Python is
+// required on PATH.
 package prereq
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -24,7 +27,7 @@ func DefaultTools() []Tool {
 	return []Tool{
 		{Name: "git", Candidates: []string{"git"}, VersionArgs: []string{"--version"}},
 		{Name: "go", Candidates: []string{"go"}, VersionArgs: []string{"version"}},
-		{Name: "python", Candidates: []string{"python3", "python"}, VersionArgs: []string{"--version"}},
+		{Name: "uv", Candidates: []string{"uv"}, VersionArgs: []string{"--version"}},
 	}
 }
 
@@ -79,6 +82,31 @@ func (c *Checker) checkOne(ctx context.Context, t Tool) Result {
 	return res
 }
 
+// HarnessPython reports the interpreter uv would use for the project in dir,
+// honoring its requires-python. An error here is informational for callers:
+// when no matching interpreter is installed yet, 'uv sync' downloads one.
+func (c *Checker) HarnessPython(ctx context.Context, dir string) Result {
+	res := Result{Name: "python"}
+	uv, err := c.lookPath("uv")
+	if err != nil {
+		res.Err = fmt.Errorf("uv not found on PATH: %w", err)
+		return res
+	}
+	path, err := c.runVersion(ctx, uv, "python", "find", "--directory", dir)
+	if err != nil {
+		res.Err = fmt.Errorf("finding the harness Python with uv: %w", err)
+		return res
+	}
+	version, err := c.runVersion(ctx, uv, "python", "find", "--directory", dir, "--show-version")
+	if err != nil {
+		res.Err = fmt.Errorf("reading the harness Python version with uv: %w", err)
+		return res
+	}
+	res.Path = firstLine(path)
+	res.Version = "Python " + firstLine(version)
+	return res
+}
+
 func (c *Checker) lookPath(name string) (string, error) {
 	if c.LookPath != nil {
 		return c.LookPath(name)
@@ -90,9 +118,13 @@ func (c *Checker) runVersion(ctx context.Context, path string, args ...string) (
 	if c.RunVersion != nil {
 		return c.RunVersion(ctx, path, args...)
 	}
-	// CombinedOutput because some tools print their version to stderr.
-	out, err := exec.CommandContext(ctx, path, args...).CombinedOutput()
+	// Stdout only, so warnings on stderr (uv prints deprecation notices there)
+	// never displace the version line; stderr is kept for the error.
+	out, err := exec.CommandContext(ctx, path, args...).Output()
 	if err != nil {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && len(exitErr.Stderr) > 0 {
+			return "", fmt.Errorf("running %s %s: %w: %s", path, strings.Join(args, " "), err, strings.TrimSpace(string(exitErr.Stderr)))
+		}
 		return "", fmt.Errorf("running %s %s: %w", path, strings.Join(args, " "), err)
 	}
 	return string(out), nil
