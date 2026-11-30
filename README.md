@@ -31,7 +31,7 @@ Install via the official native installers for your operating system:
 
 - **Git**
 - **Go** (used by `coursectl` and the course target repositories)
-- **Python 3.11+** with [uv](https://docs.astral.sh/uv/) as the package manager
+- **Python 3.14** (uv installs it for you via `requires-python`) with [uv](https://docs.astral.sh/uv/) as the package manager
 
 macOS, Linux, and native Windows are all supported. WSL2 and the development container
 (`.devcontainer/`) are recommended paths but **never required** by any lab. Docker is
